@@ -1,7 +1,9 @@
-"""Live dashboard for the HC-SR04 distance firmware (firmware/distance.c) on the Arduino.
+"""Live dashboard for the radar / distance firmware on the Arduino.
 
-Run:  python3 server.py   then open http://localhost:8765  (needs: pip install pyserial)
+Run:     python3 server.py                     then open http://localhost:8765
+Replay:  python3 server.py --replay samples/sweep.log   (no hardware needed)
 """
+import argparse
 import json
 import queue
 import re
@@ -9,8 +11,6 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-
-import serial
 
 PORT_PATH = "/dev/ttyUSB0"
 BAUD = 115200
@@ -46,11 +46,30 @@ def parse(line: str) -> dict | None:
     return {"cm": cm if cm >= 0 else None, "angle": angle}
 
 
-def serial_loop() -> None:
+def handle_line(line: str) -> None:
+    ev = {"type": "line", "text": line, "t": time.time()}
+    if reading := parse(line):
+        ev["reading"] = reading
+    broadcast(ev)
+
+
+def replay_loop(path: Path, speed: float) -> None:
+    """Play a recorded serial log on repeat, paced like the real firmware (~0.33 s per line)."""
+    lines = [l for l in path.read_text().splitlines() if l.strip()]
+    state["connected"] = True
+    while True:
+        for line in lines:
+            handle_line(line)
+            time.sleep(0.33 / speed)
+
+
+def serial_loop(port_path: str) -> None:
+    import serial  # only needed for live mode
+
     # Reconnect forever: the cable on this board drops now and then.
     while True:
         try:
-            with serial.Serial(PORT_PATH, BAUD, timeout=1) as s:
+            with serial.Serial(port_path, BAUD, timeout=1) as s:
                 state["connected"] = True
                 broadcast({"type": "status", "connected": True})
                 last_data = time.time()
@@ -65,10 +84,7 @@ def serial_loop() -> None:
                     line = raw.decode("utf-8", "replace").rstrip()
                     if not line:
                         continue
-                    ev = {"type": "line", "text": line, "t": time.time()}
-                    if reading := parse(line):
-                        ev["reading"] = reading
-                    broadcast(ev)
+                    handle_line(line)
         except (serial.SerialException, OSError):
             if state["connected"]:
                 state["connected"] = False
@@ -118,6 +134,17 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    threading.Thread(target=serial_loop, daemon=True).start()
-    print(f"Dashboard: http://localhost:{HTTP_PORT}")
-    ThreadingHTTPServer(("127.0.0.1", HTTP_PORT), Handler).serve_forever()
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--serial", default=PORT_PATH, help="serial port (default %(default)s)")
+    ap.add_argument("--http-port", type=int, default=HTTP_PORT)
+    ap.add_argument("--replay", type=Path, help="play a recorded serial log instead of the board")
+    ap.add_argument("--speed", type=float, default=1.0, help="replay speed multiplier")
+    args = ap.parse_args()
+
+    if args.replay:
+        worker = threading.Thread(target=replay_loop, args=(args.replay, args.speed), daemon=True)
+    else:
+        worker = threading.Thread(target=serial_loop, args=(args.serial,), daemon=True)
+    worker.start()
+    print(f"Dashboard: http://localhost:{args.http_port}")
+    ThreadingHTTPServer(("127.0.0.1", args.http_port), Handler).serve_forever()
