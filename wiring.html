@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ultrasonic Sensor Wiring</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --text:#1b1f24; --muted:#5f6875; --line:#e3e6ea; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#111418; --card:#1a1e24; --text:#e6e9ee; --muted:#9aa4b2; --line:#2a3038; }
+  }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui, sans-serif; }
+  main { max-width:760px; margin:0 auto; padding:24px 16px 40px; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0 0 16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:16px; }
+  svg { width:100%; height:auto; display:block; }
+  #wires path { stroke-width:5; }
+  #wires path.halo { stroke:var(--card); stroke-width:11; }
+  table { border-collapse:collapse; width:100%; }
+  th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); }
+  th { color:var(--muted); font-weight:500; font-size:13px; }
+  .sw { display:inline-block; width:22px; height:6px; border-radius:3px; vertical-align:middle; margin-right:8px; }
+  ol { margin:0; padding-left:20px; } li { margin:4px 0; }
+  .warn { color:var(--muted); font-size:14px; margin-top:10px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Wiring the sensor and servo motor</h1>
+  <p class="sub">Sensor: Trig to pin 10, Echo to pin 9. Servo signal to pin 6. Power for both from the breadboard rails.</p>
+
+  <div class="card">
+    <svg viewBox="0 0 720 710" role="img" aria-label="HC-SR04 sensor and SG90 servo wired to an Arduino Uno through a breadboard power strip">
+      <!-- SG90 servo (top view) -->
+      <rect x="565" y="40" width="20" height="14" rx="3" fill="#2f78c4"/>
+      <rect x="685" y="40" width="20" height="14" rx="3" fill="#2f78c4"/>
+      <rect x="580" y="22" width="110" height="50" rx="6" fill="#2f78c4" stroke="#215e9e" stroke-width="2"/>
+      <circle cx="610" cy="47" r="14" fill="#f4f5f7" stroke="#c4c9cf"/>
+      <rect x="604" y="14" width="12" height="66" rx="6" fill="#f4f5f7" stroke="#c4c9cf"/>
+      <text x="662" y="51" font-size="11" font-weight="700" text-anchor="middle" fill="#ffffff">SG90</text>
+      <text x="618" y="100" font-size="12" font-weight="700" text-anchor="end" fill="currentColor">Servo motor</text>
+      <text x="618" y="116" font-size="10" text-anchor="end" fill="#8a919a">sensor sits on its arm</text>
+      <g stroke-width="5" stroke-linecap="round" fill="none">
+        <path d="M630 72 V136" stroke="#d07a1c"/>
+        <path d="M645 72 V136" stroke="#e5484d"/>
+        <path d="M660 72 V136" stroke="#7a4a2a"/>
+      </g>
+      <g font-size="10" fill="#8a919a" text-anchor="end">
+        <text x="618" y="132">orange · red · brown</text>
+      </g>
+
+      <!-- breadboard power strip -->
+      <rect x="20" y="640" width="690" height="56" rx="6" fill="#eceae4" stroke="#d6d3cb"/>
+      <line x1="30" x2="700" y1="652" y2="652" stroke="#3b6fd8" stroke-width="2"/>
+      <line x1="30" x2="700" y1="686" y2="686" stroke="#e5484d" stroke-width="2"/>
+      <text x="704" y="663" font-size="12" font-weight="700" text-anchor="end" fill="#3b6fd8">−</text>
+      <text x="704" y="682" font-size="12" font-weight="700" text-anchor="end" fill="#e5484d">+</text>
+      <g fill="#b9b5aa">
+        <circle cx="40" cy="662" r="2"/><circle cx="40" cy="676" r="2"/>
+        <circle cx="276" cy="662" r="2"/><circle cx="276" cy="676" r="2"/>
+        <circle cx="298" cy="662" r="2"/><circle cx="298" cy="676" r="2"/>
+        <circle cx="545" cy="662" r="2"/><circle cx="545" cy="676" r="2"/>
+        <circle cx="645" cy="662" r="2"/><circle cx="645" cy="676" r="2"/>
+        <circle cx="660" cy="662" r="2"/><circle cx="660" cy="676" r="2"/>
+      </g>
+      <text x="360" y="706" font-size="10" text-anchor="middle" fill="#8a919a">breadboard power rails: − (blue) = GND, + (red) = 5V</text>
+      <!-- HC-SR04 sensor, front facing you, pins at the bottom -->
+      <rect x="134" y="30" width="240" height="120" rx="6" fill="#1d5fa8" stroke="#164a83" stroke-width="2"/>
+      <g fill="#c4c9cf" stroke="#9aa1a9" stroke-width="3">
+        <circle cx="190" cy="88" r="40"/><circle cx="318" cy="88" r="40"/>
+      </g>
+      <g fill="#7d848c">
+        <circle cx="190" cy="88" r="28"/><circle cx="318" cy="88" r="28"/>
+      </g>
+      <rect x="240" y="76" width="28" height="12" rx="3" fill="#c4c9cf"/>
+      <text x="254" y="48" font-size="11" font-weight="700" text-anchor="middle" fill="#ffffff">HC-SR04</text>
+      <g font-size="9" font-weight="700" text-anchor="middle" fill="#ffffff">
+        <text x="221" y="144">VCC</text><text x="243" y="144">Trig</text>
+        <text x="265" y="144">Echo</text><text x="287" y="144">GND</text>
+      </g>
+      <g stroke="#a8afb8" stroke-width="5" stroke-linecap="round">
+        <line x1="221" y1="150" x2="221" y2="175"/><line x1="243" y1="150" x2="243" y2="175"/>
+        <line x1="265" y1="150" x2="265" y2="175"/><line x1="287" y1="150" x2="287" y2="175"/>
+      </g>
+      <text x="392" y="70" font-size="14" font-weight="700" fill="currentColor">Ultrasonic sensor</text>
+      <text x="392" y="88" font-size="11" fill="#8a919a">front facing you</text>
+      <g font-size="12" font-weight="600">
+        <text x="392" y="122" fill="#d4a400">Trig → pin 10</text>
+        <text x="392" y="140" fill="#1f9d55">Echo → pin 9</text>
+      </g>
+
+      <!-- Arduino Uno -->
+      <g transform="translate(0 90)">
+        <rect x="34" y="150" width="80" height="62" rx="4" fill="#b8bec6" stroke="#8a919a"/>
+        <text x="74" y="236" font-size="12" text-anchor="middle" fill="#8a919a">USB</text>
+        <rect x="60" y="110" width="460" height="330" rx="14" fill="#1f6fb2" stroke="#15558a" stroke-width="2"/>
+        <text x="290" y="290" font-size="22" font-weight="700" text-anchor="middle" fill="#ffffff" opacity=".9">ARDUINO UNO</text>
+        <rect x="215" y="310" width="160" height="34" rx="3" fill="#20242a"/>
+        <text x="295" y="332" font-size="11" text-anchor="middle" fill="#c9ced6">ATmega328P</text>
+
+        <!-- digital header: 13 ... 0 -->
+        <rect x="160" y="120" width="346" height="22" rx="3" fill="#20242a"/>
+        <g fill="#c9a227">
+          <rect x="172" y="126" width="10" height="10"/><rect x="194" y="126" width="10" height="10"/>
+          <rect x="216" y="126" width="10" height="10"/>
+          <rect x="282" y="126" width="10" height="10"/><rect x="304" y="126" width="10" height="10"/>
+          <rect x="348" y="126" width="10" height="10"/>
+          <rect x="370" y="126" width="10" height="10"/><rect x="392" y="126" width="10" height="10"/>
+          <rect x="414" y="126" width="10" height="10"/><rect x="436" y="126" width="10" height="10"/>
+          <rect x="463" y="126" width="10" height="10"/><rect x="485" y="126" width="10" height="10"/>
+        </g>
+        <rect x="236" y="124" width="14" height="14" fill="#f2c200" stroke="#ffffff" stroke-width="2"/>
+        <rect x="258" y="124" width="14" height="14" fill="#2fbf6a" stroke="#ffffff" stroke-width="2"/>
+        <rect x="324" y="124" width="14" height="14" fill="#d07a1c" stroke="#ffffff" stroke-width="2"/>
+        <g font-size="10" fill="#ffffff" text-anchor="middle">
+          <text x="177" y="156">13</text><text x="199" y="156">12</text><text x="221" y="156">11</text>
+          <text x="243" y="158" font-size="13" font-weight="700" fill="#f2c200">10</text>
+          <text x="265" y="158" font-size="13" font-weight="700" fill="#5fe39a">9</text>
+          <text x="287" y="156">8</text><text x="309" y="156">7</text>
+          <text x="331" y="158" font-size="13" font-weight="700" fill="#ffb066">6</text>
+          <text x="353" y="156">5</text><text x="375" y="156">4</text><text x="397" y="156">3</text>
+          <text x="419" y="156">2</text><text x="441" y="156">1</text><text x="468" y="156">0</text>
+        </g>
+        <text x="330" y="176" font-size="11" text-anchor="middle" fill="#cfe2f5">DIGITAL</text>
+
+        <!-- power header -->
+        <rect x="198" y="408" width="158" height="22" rx="3" fill="#20242a"/>
+        <g fill="#c9a227">
+          <rect x="205" y="414" width="10" height="10"/><rect x="227" y="414" width="10" height="10"/>
+          <rect x="249" y="414" width="10" height="10"/><rect x="315" y="414" width="10" height="10"/>
+          <rect x="337" y="414" width="10" height="10"/>
+        </g>
+        <rect x="269" y="412" width="14" height="14" fill="#e5484d" stroke="#ffffff" stroke-width="2"/>
+        <rect x="291" y="412" width="14" height="14" fill="#2b2f36" stroke="#ffffff" stroke-width="2"/>
+        <g font-size="10" fill="#ffffff" text-anchor="middle">
+          <text x="210" y="400">IOREF</text><text x="232" y="390">RST</text><text x="254" y="400">3V3</text>
+          <text x="276" y="390" font-size="13" font-weight="700" fill="#ffb3b5">5V</text>
+          <text x="298" y="400" font-size="13" font-weight="700">GND</text>
+          <text x="320" y="390">GND</text><text x="342" y="400">VIN</text>
+        </g>
+        <text x="277" y="365" font-size="11" text-anchor="middle" fill="#cfe2f5">POWER</text>
+
+        <!-- analog header -->
+        <rect x="380" y="408" width="128" height="22" rx="3" fill="#20242a"/>
+        <g fill="#c9a227">
+          <rect x="387" y="414" width="10" height="10"/><rect x="407" y="414" width="10" height="10"/>
+          <rect x="427" y="414" width="10" height="10"/><rect x="447" y="414" width="10" height="10"/>
+          <rect x="467" y="414" width="10" height="10"/><rect x="487" y="414" width="10" height="10"/>
+        </g>
+        <text x="444" y="400" font-size="10" text-anchor="middle" fill="#ffffff">A0 – A5</text>
+      </g>
+
+      <!-- wires: a light halo under each so crossings read as one passing over the other -->
+      <g id="wires" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M243 175 V214" stroke="#f2c200"/>
+        <path d="M265 175 V214" stroke="#2fbf6a"/>
+        <path d="M221 175 V182 H30 V676 H40" stroke="#e5484d"/>
+        <path d="M287 175 V182 H545 V662" stroke="#2b2f36"/>
+        <path d="M630 136 V198 H331 V214" stroke="#d07a1c"/>
+        <path d="M645 136 V676" stroke="#e5484d"/>
+        <path d="M660 136 V662" stroke="#7a4a2a"/>
+        <path d="M276 516 V676" stroke="#e5484d"/>
+        <path d="M298 516 V662" stroke="#2b2f36"/>
+      </g>
+      <g font-size="11" font-weight="600">
+        <text x="40" y="630" fill="#e5484d">sensor VCC → +</text>
+        <text x="150" y="630" fill="#e5484d">5V → +</text>
+        <text x="306" y="630" fill="#8a919a">GND → −</text>
+        <text x="536" y="630" fill="#8a919a" text-anchor="end">sensor GND → −</text>
+        <text x="400" y="192" fill="#d07a1c">servo signal → pin 6</text>
+      </g>
+    </svg>
+  </div>
+
+  <div class="card">
+    <table>
+      <thead><tr><th>Wire</th><th>Sensor pin</th><th>Arduino pin (Uno or Nano)</th></tr></thead>
+      <tbody>
+        <tr><td colspan="3"><b>Power rails</b> (breadboard)</td></tr>
+        <tr><td><span class="sw" style="background:#e5484d"></span>5V</td><td>Arduino 5V</td><td>red <b>+</b> rail</td></tr>
+        <tr><td><span class="sw" style="background:#2b2f36"></span>GND</td><td>Arduino GND</td><td>blue <b>−</b> rail</td></tr>
+        <tr><td colspan="3"><b>Ultrasonic sensor</b></td></tr>
+        <tr><td><span class="sw" style="background:#e5484d"></span>Power</td><td>VCC</td><td><b>+</b> rail</td></tr>
+        <tr><td><span class="sw" style="background:#f2c200"></span>Trigger</td><td>Trig</td><td><b>D10</b></td></tr>
+        <tr><td><span class="sw" style="background:#2fbf6a"></span>Echo</td><td>Echo</td><td><b>D9</b></td></tr>
+        <tr><td><span class="sw" style="background:#2b2f36"></span>Ground</td><td>GND</td><td><b>−</b> rail</td></tr>
+        <tr><td colspan="3"><b>SG90 servo motor</b></td></tr>
+        <tr><td><span class="sw" style="background:#d07a1c"></span>Signal</td><td>orange (or yellow)</td><td><b>D6</b></td></tr>
+        <tr><td><span class="sw" style="background:#e5484d"></span>Power</td><td>red</td><td><b>+</b> rail</td></tr>
+        <tr><td><span class="sw" style="background:#7a4a2a"></span>Ground</td><td>brown (or black)</td><td><b>−</b> rail</td></tr>
+      </tbody>
+    </table>
+    <p class="warn">The sensor and the servo both need 5V, but the board has only one 5V pin, so share it through the breadboard's + and − rails. No breadboard? Use the second GND pin for one ground, and twist the two red wires onto one male jumper into 5V. Use 5V, not 3.3V.</p>
+  </div>
+
+  <div class="card">
+    <ol>
+      <li>Unplug the USB cable before wiring.</li>
+      <li>Connect the four wires as shown (female-to-male jumper wires plug straight onto the sensor's pins).</li>
+      <li>Plug USB back in.</li>
+      <li>The servo starts sweeping by itself, about 5 seconds per side. Keep fingers and cables clear of the arm.</li>
+    </ol>
+  </div>
+</main>
+<script>
+  // Draw a background-coloured halo under every wire so crossings stay readable.
+  for (const p of document.querySelectorAll('#wires path')) {
+    const h = p.cloneNode();
+    h.classList.add('halo');
+    h.removeAttribute('stroke');
+    p.parentNode.insertBefore(h, p);
+  }
+</script>
+</body>
+</html>

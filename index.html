@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sensor Radar</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --text: #1b1f24; --muted: #6a7380; --line: #e3e6ea;
+    --accent: #2f6fde; --ok: #1f9d55; --bad: #d64545; --grid: #eef0f3;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111418; --card: #1a1e24; --text: #e6e9ee; --muted: #8b95a3; --line: #2a3038;
+      --accent: #6f9cff; --ok: #3ccf7f; --bad: #ff6b6b; --grid: #232830;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 24px 16px 40px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+  h1 { font-size: 20px; margin: 0; }
+  .pill { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px; border-radius: 999px;
+          background: var(--card); border: 1px solid var(--line); font-size: 13px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--bad); }
+  .on .dot { background: var(--ok); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  .hero { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; margin-bottom: 16px; }
+  @media (max-width: 720px) { .hero { grid-template-columns: 1fr; } }
+  .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  .big { font: 700 64px/1.1 ui-monospace, "SF Mono", Menlo, monospace; margin: 6px 0 2px; }
+  .big small { font-size: 22px; color: var(--muted); font-weight: 500; }
+  .bar { height: 10px; background: var(--grid); border-radius: 5px; overflow: hidden; margin-top: 12px; }
+  .bar > div { height: 100%; width: 0; background: var(--accent); transition: width .15s; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .stat .v { font: 600 22px/1.3 ui-monospace, Menlo, monospace; margin-top: 4px; }
+  h2 { font-size: 14px; margin: 0 0 10px; }
+  svg { width: 100%; height: 220px; display: block; }
+  .cols { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-top: 16px; }
+  @media (max-width: 720px) { .cols { grid-template-columns: 1fr; } }
+  .scroll { max-height: 220px; overflow: auto; }
+  pre { margin: 0; font: 12px/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap; color: var(--muted); }
+  .hint { color: var(--muted); font-size: 13px; margin-top: 16px; }
+  details.card { margin-top: 16px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Sensor Radar</h1>
+    <span id="status" class="pill"><span class="dot"></span><span id="statusText">Connecting…</span></span>
+  </header>
+
+  <div class="card" id="radarCard" style="margin-bottom:16px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <h2 style="margin:0">Surroundings (sweep)</h2>
+      <label class="label" style="text-transform:none">Range
+        <select id="range">
+          <option value="50">50 cm</option><option value="100">1 m</option>
+          <option value="200" selected>2 m</option><option value="400">4 m</option>
+        </select>
+        <label style="margin-left:10px"><input type="checkbox" id="flip"> Flip left/right</label>
+      </label>
+    </div>
+    <svg id="radar" viewBox="0 0 400 225" style="height:auto;max-height:420px;margin-top:8px" aria-label="Radar view of distance at each angle">
+      <g id="rGrid"></g>
+      <path id="rArea" fill="var(--accent)" fill-opacity=".12" stroke="none"/>
+      <g id="rDots"></g>
+      <line id="rSweep" x1="200" y1="210" x2="200" y2="20" stroke="var(--ok)" stroke-width="2" stroke-opacity=".7"/>
+    </svg>
+    <div class="label" id="radarNote">Waiting for the motor to sweep… (shows when the sweep program is running)</div>
+  </div>
+
+  <div class="hero">
+    <div class="card">
+      <div class="label">Distance now <span id="angleNow"></span></div>
+      <div class="big"><span id="now">–</span> <small>cm</small></div>
+      <div class="label" id="nowNote">Waiting for readings…</div>
+      <div class="bar"><div id="barFill"></div></div>
+    </div>
+    <div class="card stats">
+      <div class="stat"><div class="label">Min</div><div class="v" id="sMin">–</div></div>
+      <div class="stat"><div class="label">Max</div><div class="v" id="sMax">–</div></div>
+      <div class="stat"><div class="label">Average</div><div class="v" id="sAvg">–</div></div>
+      <div class="stat"><div class="label">Readings</div><div class="v" id="sCount">0</div></div>
+      <div class="stat"><div class="label">No echo</div><div class="v" id="sMiss">0</div></div>
+      <div class="stat"><div class="label">Rate</div><div class="v" id="sRate">–</div></div>
+      <div class="stat" style="grid-column:1 / -1"><div class="label">Closest object (this sweep)</div><div class="v" id="sClose">–</div></div>
+    </div>
+  </div>
+
+  <div class="cols">
+    <div class="card">
+      <h2>Last 30 seconds</h2>
+      <svg id="chart" viewBox="0 0 600 220" preserveAspectRatio="none" aria-label="Distance over the last 30 seconds">
+        <g id="grid"></g>
+        <polyline id="line" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"/>
+      </svg>
+    </div>
+    <div class="card">
+      <h2>Raw serial output</h2>
+      <div class="scroll" id="logBox"><pre id="log"></pre></div>
+    </div>
+  </div>
+
+  <details class="card" id="wiring">
+    <summary style="cursor:pointer;font-weight:600">How to wire the ultrasonic sensor</summary>
+    <iframe src="/wiring" title="Wiring diagram" style="width:100%;height:1650px;border:0;margin-top:12px"></iframe>
+  </details>
+
+  <p class="hint">Reads the board on /dev/ttyUSB0 at 115200 baud. Close the Arduino IDE's serial monitor while this runs: only one program can use the port.</p>
+</main>
+<script>
+  const $ = id => document.getElementById(id);
+  const WINDOW_S = 30, MAX_CM = 200;   // chart range; readings above are clipped
+  const pts = [];                      // [time_s, cm]
+  const logLines = [];
+  let count = 0, miss = 0, min = Infinity, max = -Infinity, sum = 0;
+  const recent = [];                   // timestamps for rate
+
+  function setStatus(on) {
+    $('status').classList.toggle('on', on);
+    $('statusText').textContent = on ? 'Board connected' : 'Board not connected';
+  }
+
+  function drawGrid() {
+    let g = '';
+    for (let cm = 0; cm <= MAX_CM; cm += 50) {
+      const y = 210 - cm / MAX_CM * 200;
+      g += `<line x1="0" x2="600" y1="${y}" y2="${y}" stroke="var(--grid)"/>` +
+           `<text x="4" y="${y - 3}" font-size="10" fill="var(--muted)">${cm} cm</text>`;
+    }
+    $('grid').innerHTML = g;
+  }
+
+  function drawLine() {
+    const now = Date.now() / 1000;
+    while (pts.length && pts[0][0] < now - WINDOW_S) pts.shift();
+    $('line').setAttribute('points', pts.map(([t, cm]) =>
+      `${(600 - (now - t) / WINDOW_S * 600).toFixed(1)},${(210 - Math.min(cm, MAX_CM) / MAX_CM * 200).toFixed(1)}`
+    ).join(' '));
+  }
+
+  // ---- radar ----
+  const CX = 200, CY = 210, R = 190, FADE_S = 40;
+  const scan = {};  // angle -> {cm, t}
+  let lastAngle = null;
+
+  function polar(angle, frac) {
+    const a = ($('flip').checked ? 180 - angle : angle) * Math.PI / 180;
+    return [CX + Math.cos(a) * R * frac, CY - Math.sin(a) * R * frac];
+  }
+
+  function drawRadarGrid() {
+    const max = +$('range').value;
+    let g = '';
+    for (const f of [0.25, 0.5, 0.75, 1]) {
+      const [x1, y1] = polar(0, f), [x2, y2] = polar(180, f);
+      g += `<path d="M${x1} ${y1} A${R * f} ${R * f} 0 0 0 ${x2} ${y2}" fill="none" stroke="var(--grid)"/>` +
+           `<text x="${CX + 4}" y="${CY - R * f + 12}" font-size="9" fill="var(--muted)">${Math.round(max * f)} cm</text>`;
+    }
+    for (const a of [0, 30, 60, 90, 120, 150, 180]) {
+      const [x, y] = polar(a, 1), [lx, ly] = polar(a, 1.06);
+      g += `<line x1="${CX}" y1="${CY}" x2="${x}" y2="${y}" stroke="var(--grid)"/>` +
+           `<text x="${lx}" y="${ly + 3}" font-size="9" text-anchor="middle" fill="var(--muted)">${a}°</text>`;
+    }
+    g += `<circle cx="${CX}" cy="${CY}" r="4" fill="var(--muted)"/>`;
+    $('rGrid').innerHTML = g;
+  }
+
+  function drawRadar() {
+    const max = +$('range').value, now = Date.now() / 1000;
+    let dots = '', area = `M${CX} ${CY}`, closest = null;
+    for (const a of Object.keys(scan).map(Number).sort((p, q) => p - q)) {
+      const { cm, t } = scan[a];
+      const age = now - t;
+      if (age > FADE_S) { delete scan[a]; continue; }
+      const frac = cm === null ? 1 : Math.min(cm / max, 1);
+      const [x, y] = polar(a, frac);
+      area += ` L${x.toFixed(1)} ${y.toFixed(1)}`;
+      if (cm !== null && cm <= max) {
+        dots += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5" fill="var(--bad)" opacity="${(1 - age / FADE_S).toFixed(2)}"/>`;
+        if (!closest || cm < closest.cm) closest = { a, cm };
+      }
+    }
+    $('rArea').setAttribute('d', area + ' Z');
+    $('rDots').innerHTML = dots;
+    $('sClose').textContent = closest ? `${closest.cm.toFixed(1)} cm at ${closest.a}°` : '–';
+  }
+
+  function onScan(angle, cm, t) {
+    scan[angle] = { cm, t };
+    lastAngle = angle;
+    const [x, y] = polar(angle, 1);
+    $('rSweep').setAttribute('x2', x); $('rSweep').setAttribute('y2', y);
+    $('angleNow').textContent = `· at ${angle}°`;
+    $('radarNote').textContent = 'Red dots = something detected. Shaded area = open space the sensor can see. Dots fade after ~40 s.';
+  }
+
+  $('range').onchange = () => { drawRadarGrid(); drawRadar(); };
+  $('flip').onchange = () => { drawRadarGrid(); drawRadar(); };
+  drawRadarGrid();
+  setInterval(drawRadar, 200);
+
+  function onReading(cm, t) {
+    recent.push(t); while (recent.length && recent[0] < t - 2) recent.shift();
+    $('sRate').textContent = (recent.length / 2).toFixed(0) + '/s';
+    $('wiring').open = false;
+    if (cm === null) {
+      miss++; $('sMiss').textContent = miss;
+      $('now').textContent = '–';
+      $('nowNote').textContent = 'No echo: nothing in range (2–400 cm) or a wiring problem';
+      $('barFill').style.width = '0';
+      return;
+    }
+    count++; sum += cm; min = Math.min(min, cm); max = Math.max(max, cm);
+    $('now').textContent = cm.toFixed(1);
+    $('nowNote').textContent = cm < 2 ? 'Too close: under 2 cm is not reliable' : 'Live';
+    $('barFill').style.width = Math.min(cm / MAX_CM * 100, 100) + '%';
+    $('sMin').textContent = min.toFixed(1); $('sMax').textContent = max.toFixed(1);
+    $('sAvg').textContent = (sum / count).toFixed(1); $('sCount').textContent = count;
+    pts.push([t, cm]);
+  }
+
+  function addLog(text) {
+    logLines.push(text);
+    if (logLines.length > 200) logLines.shift();
+    $('log').textContent = logLines.join('\n');
+    const box = $('logBox'); box.scrollTop = box.scrollHeight;
+  }
+
+  drawGrid();
+  setInterval(drawLine, 200);
+  $('wiring').open = true;  // shown until the first reading arrives
+
+  const es = new EventSource('/events');
+  es.onmessage = e => {
+    const ev = JSON.parse(e.data);
+    if (ev.type === 'status') setStatus(ev.connected);
+    if (ev.type === 'line') { addLog(ev.text); if (ev.reading) {
+      if (ev.reading.angle !== null) onScan(ev.reading.angle, ev.reading.cm, ev.t);
+      onReading(ev.reading.cm, ev.t);
+    } }
+  };
+  es.onerror = () => setStatus(false);
+</script>
+</body>
+</html>
