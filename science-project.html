@@ -1,0 +1,790 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robot That Sees With Sound</title>
+<style>
+  :root {
+    --bg: #f5f7fb; --card: #ffffff; --text: #12202e; --muted: #5d6b7b; --line: #e1e6ee; --soft: #eef2f8;
+    --brand: #0f766e; --brand-soft: #d9f2ee; --warn: #b45309; --warn-soft: #fdf0dc; --bad: #c2410c;
+    --scope: #0b1418; --scope-grid: rgba(110,200,170,.16); --scope-label: #5f7f78;
+    --beam: #34d399; --fresh: #22d3ee; --old: #f59e0b;
+    --floor: #f2f4f7; --floor-grid: #e3e7ee; --block: #475569; --robot: #0f766e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d1117; --card: #151b23; --text: #e6edf3; --muted: #8b96a5; --line: #262e39; --soft: #1b222c;
+      --brand: #2dd4bf; --brand-soft: #123532; --warn: #fbbf24; --warn-soft: #3a2a0d; --bad: #fb923c;
+      --floor: #10161d; --floor-grid: #1c242e; --block: #64748b; --robot: #14b8a6;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 1100px; margin: 0 auto; padding: 0 16px 60px; }
+  .mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-variant-numeric: tabular-nums; }
+  h1, h2, h3 { line-height: 1.2; letter-spacing: -.015em; }
+  h2 { font-size: 26px; margin: 0 0 6px; }
+  h3 { font-size: 17px; margin: 0 0 6px; }
+  p { margin: 0 0 12px; }
+  .kicker { color: var(--brand); font-weight: 700; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; }
+  .lead { color: var(--muted); font-size: 17px; max-width: 70ch; }
+  section { margin-top: 56px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; min-width: 0; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  @media (max-width: 820px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
+  img { max-width: 100%; display: block; border-radius: 10px; border: 1px solid var(--line); }
+
+  /* hero */
+  .hero { padding: 44px 0 8px; }
+  .hero h1 { font-size: clamp(32px, 6vw, 52px); margin: 8px 0 12px; }
+  .hero h1 span { color: var(--brand); }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+  .chip { font-size: 13px; padding: 4px 12px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); color: var(--muted); }
+  nav { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 88%, transparent);
+        backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); margin: 0 -16px; padding: 10px 16px;
+        display: flex; gap: 18px; overflow-x: auto; font-size: 14px; white-space: nowrap; }
+  nav a { color: var(--muted); text-decoration: none; }
+  nav a:hover { color: var(--brand); }
+
+  /* simulator */
+  .sim { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; margin-top: 20px; }
+  @media (max-width: 900px) { .sim { grid-template-columns: 1fr; } }
+  .stage { padding: 0; overflow: hidden; }
+  #room { width: 100%; display: block; cursor: crosshair; background: var(--floor); touch-action: manipulation; }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 10px 14px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+  button { font: inherit; font-size: 13px; border: 1px solid var(--line); background: var(--soft); color: var(--text);
+           border-radius: 8px; padding: 5px 12px; cursor: pointer; }
+  button:hover { border-color: var(--brand); }
+  button.on { background: var(--brand); color: var(--card); border-color: var(--brand); }
+  .side { display: grid; gap: 16px; align-content: start; }
+  .state { font-size: 20px; font-weight: 700; margin: 4px 0 2px; }
+  .state.CRUISE { color: var(--brand); } .state.STOP, .state.REVERSE { color: var(--bad); }
+  .state.SCAN { color: var(--fresh); } .state.TURN { color: var(--warn); }
+  .label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; font-weight: 600; }
+  .kv { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  .kv .v { font-size: 22px; font-weight: 650; }
+  .scope { background: var(--scope); border-radius: 10px; padding: 6px 6px 0; margin-top: 8px; }
+  .scope svg { width: 100%; display: block; }
+  #log { list-style: none; margin: 8px 0 0; padding: 0; font-size: 13px; color: var(--muted); max-height: 170px; overflow: auto; }
+  #log li { padding: 5px 0; border-bottom: 1px dashed var(--line); }
+  #log li:first-child { color: var(--text); }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+
+  /* echo demo */
+  #echo { width: 100%; display: block; }
+  .formula { font-size: 20px; text-align: center; padding: 14px; border-radius: 12px; background: var(--brand-soft); margin: 12px 0; }
+  .formula b { color: var(--brand); }
+  input[type=range] { width: 100%; accent-color: var(--brand); }
+  .steps { counter-reset: s; list-style: none; padding: 0; margin: 0; }
+  .steps li { counter-increment: s; position: relative; padding: 0 0 14px 44px; }
+  .steps li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 30px; height: 30px; border-radius: 50%;
+                      background: var(--brand); color: var(--card); font-weight: 700; display: grid; place-items: center; font-size: 14px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+  td.mono { white-space: nowrap; }
+
+  .callout { border-left: 4px solid var(--warn); background: var(--warn-soft); border-radius: 0 10px 10px 0; padding: 12px 16px; font-size: 15px; }
+  .check { list-style: none; padding: 0; margin: 0; }
+  .check li { padding: 6px 0 6px 30px; position: relative; }
+  .check li::before { content: ""; position: absolute; left: 0; top: 9px; width: 18px; height: 18px; border-radius: 5px; border: 2px solid var(--line); }
+  .check li.done::before { background: var(--brand); border-color: var(--brand); }
+  .check li.done::after { content: ""; position: absolute; left: 6px; top: 12px; width: 5px; height: 9px; border: solid var(--card); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  #flow { width: 100%; max-width: 620px; display: block; margin: 0 auto; }
+  footer { margin-top: 56px; color: var(--muted); font-size: 13px; text-align: center; }
+  .print-only { display: none; }
+
+  @media print {
+    @page { size: A4; margin: 14mm 12mm; }
+    body { font-size: 12.5px; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    main { max-width: none; padding: 0; }
+    nav, .toolbar, .screen-only, #wall, label[for=wall] { display: none !important; }
+    .print-only { display: block; }
+    .hero { display: none; }
+    section { margin-top: 22px; }
+    #demo { margin-top: 0; }
+    #brain, #build, #results, #learned { break-before: page; margin-top: 0; }
+    .card, .callout, tr, img, .scope { break-inside: avoid; }
+    h2, h3, .kicker { break-after: avoid; }
+    .card { padding: 14px; }
+    .grid2 { grid-template-columns: 1fr 1fr !important; gap: 12px; }
+    .grid3 { grid-template-columns: repeat(3, 1fr) !important; gap: 12px; }
+    .sim { grid-template-columns: minmax(0, 1fr) 210px !important; gap: 12px; }
+    table { font-size: 12px; } th, td { padding: 6px 8px; }
+    h2 { font-size: 22px; }
+
+    .cover { display: flex !important; flex-direction: column; height: 268mm; break-after: page; }
+    .cover h1 { font-size: 46px; margin: 10px 0 10px; line-height: 1.05; }
+    .cover h1 span { color: var(--brand); }
+    .cover .lead { font-size: 16px; }
+    .cover-art { margin: 22px 0 18px; border-radius: 16px; overflow: hidden; }
+    .cover-art svg { display: block; width: 100%; }
+    .aim { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .aim .card h3 { color: var(--brand); font-size: 13px; text-transform: uppercase; letter-spacing: .08em; }
+    .aim .card p { margin: 0; font-size: 13px; }
+    .fields { margin-top: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 18px 28px; font-size: 13px; color: var(--muted); }
+    .fields div { border-bottom: 1.5px solid var(--line); padding-bottom: 6px; }
+    #brain .grid2 { grid-template-columns: 1.35fr 1fr !important; }
+    #brain .side .card p { font-size: 12px; }
+    #results .grid2 .card img, #results > .card img { max-height: 92mm; width: auto; margin: 0 auto; }
+    #results > .card { margin-top: 12px !important; }
+    #log { max-height: none; }
+    #log li:nth-child(n+7) { display: none; }
+    .lead { font-size: 13.5px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <div class="cover print-only">
+    <div class="kicker">Science Project · Electronics &amp; Robotics</div>
+    <h1>A Robot That <span>Sees With Sound</span></h1>
+    <p class="lead">An obstacle-detecting, four-wheeled robot that uses ultrasonic echoes, the same trick bats use, to find its way around a room on its own.</p>
+    <div class="cover-art">
+      <svg viewBox="0 0 640 330" aria-hidden="true">
+        <rect width="640" height="330" fill="#0b1418"/>
+        <g fill="none" stroke="rgba(110,200,170,.18)">
+          <path d="M120 300 A200 200 0 0 1 520 300"/><path d="M186 300 A134 134 0 0 1 454 300"/><path d="M253 300 A67 67 0 0 1 387 300"/>
+          <path d="M53 300 A267 267 0 0 1 587 300"/>
+          <line x1="320" y1="300" x2="88" y2="166"/><line x1="320" y1="300" x2="186" y2="68"/><line x1="320" y1="300" x2="320" y2="33"/>
+          <line x1="320" y1="300" x2="454" y2="68"/><line x1="320" y1="300" x2="552" y2="166"/>
+        </g>
+        <path d="M320 300 L452 92 A245 245 0 0 1 512 148 Z" fill="#34d399" fill-opacity=".16"/>
+        <line x1="320" y1="300" x2="500" y2="133" stroke="#34d399" stroke-width="2.5"/>
+        <g fill="none" stroke="#22d3ee" stroke-width="3" stroke-linecap="round">
+          <path d="M352 255 q14 -6 10 -22" opacity=".9"/><path d="M372 238 q20 -9 14 -32" opacity=".6"/><path d="M392 221 q26 -12 18 -42" opacity=".35"/>
+        </g>
+        <rect x="140" y="96" width="70" height="44" rx="5" fill="#475569"/>
+        <circle cx="470" cy="160" r="30" fill="#475569"/>
+        <rect x="290" y="50" width="120" height="16" rx="3" fill="#475569"/>
+        <g fill="#f59e0b">
+          <circle cx="146" cy="142" r="3.5" opacity=".35"/><circle cx="160" cy="142" r="3.5" opacity=".5"/><circle cx="174" cy="142" r="3.5" opacity=".65"/><circle cx="188" cy="142" r="3.5" opacity=".8"/><circle cx="202" cy="142" r="3.5" opacity=".9"/>
+          <circle cx="300" cy="68" r="3.5" opacity=".4"/><circle cx="318" cy="68" r="3.5" opacity=".55"/><circle cx="336" cy="68" r="3.5" opacity=".7"/><circle cx="354" cy="68" r="3.5" opacity=".85"/>
+        </g>
+        <g fill="#22d3ee">
+          <circle cx="447" cy="176" r="9" opacity=".22"/><circle cx="447" cy="176" r="4.5"/>
+          <circle cx="443" cy="160" r="9" opacity=".22"/><circle cx="443" cy="160" r="4.5"/>
+          <circle cx="450" cy="143" r="9" opacity=".22"/><circle cx="450" cy="143" r="4.5"/>
+        </g>
+        <g transform="translate(320 300)">
+          <rect x="-36" y="-30" width="13" height="26" rx="3" fill="#1f2937"/><rect x="23" y="-30" width="13" height="26" rx="3" fill="#1f2937"/>
+          <rect x="-36" y="8" width="13" height="26" rx="3" fill="#1f2937"/><rect x="23" y="8" width="13" height="26" rx="3" fill="#1f2937"/>
+          <rect x="-24" y="-36" width="48" height="72" rx="9" fill="#14b8a6"/>
+          <rect x="-12" y="-10" width="24" height="22" rx="3" fill="rgba(255,255,255,.25)"/>
+          <rect x="-17" y="-48" width="34" height="12" rx="3" fill="#e5e7eb"/>
+          <circle cx="-8" cy="-42" r="5" fill="#94a3b8"/><circle cx="8" cy="-42" r="5" fill="#94a3b8"/>
+        </g>
+        <text x="24" y="34" fill="#5f7f78" font-size="13" font-family="ui-monospace,Menlo,monospace">SCAN 51° · 36.7 cm</text>
+        <g font-size="12" font-family="system-ui,sans-serif">
+          <circle cx="470" cy="300" r="5" fill="#22d3ee"/><text x="482" y="304" fill="#9fb3ad">just detected</text>
+          <circle cx="470" cy="280" r="5" fill="#f59e0b"/><text x="482" y="284" fill="#9fb3ad">seen earlier</text>
+        </g>
+      </svg>
+    </div>
+    <div class="aim">
+      <div class="card"><h3>Aim</h3><p>To build a robot that can detect obstacles using sound and steer around them without help.</p></div>
+      <div class="card"><h3>Question</h3><p>Can the echo of a sound we can't hear tell a robot exactly how far away an object is?</p></div>
+      <div class="card"><h3>Hypothesis</h3><p>If we time how long the echo takes, we can measure distance to within about 1 cm, which is enough to avoid obstacles.</p></div>
+    </div>
+    <div class="fields">
+      <div>Name</div><div>Class</div><div>School</div><div>Date</div>
+    </div>
+  </div>
+
+  <header class="hero">
+    <div class="kicker">Science Project · Electronics &amp; Robotics</div>
+    <h1>A Robot That <span>Sees With Sound</span></h1>
+    <p class="lead">A four-wheeled robot that finds its way around obstacles the way a bat does: it sends out a sound too high for us to hear, listens for the echo, and works out how far away things are. A small motor turns the sensor left and right, so the robot can look around before it decides which way to go.</p>
+    <div class="chips">
+      <span class="chip">Arduino microcontroller</span><span class="chip">HC-SR04 ultrasonic sensor</span>
+      <span class="chip">Servo motor</span><span class="chip">4-wheel drive</span>
+    </div>
+  </header>
+
+  <nav>
+    <a href="#demo">Live demo</a><a href="#science">The science</a><a href="#brain">How it decides</a>
+    <a href="#build">Parts &amp; wiring</a><a href="#results">Our results</a><a href="#learned">What we learned</a>
+  </nav>
+
+  <!-- ============ DEMO ============ -->
+  <section id="demo">
+    <div class="kicker">Watch it work</div>
+    <h2>Robot simulator</h2>
+    <p class="lead screen-only">This is a top-down view of the robot in a room. The green line is the sound beam. <b>Click or tap anywhere</b> in the room to drop a new obstacle in its way.</p>
+    <p class="lead print-only">A snapshot from our computer simulation, seen from above. The green beam is the sound, the grey shapes are obstacles, and the dots show where the robot has detected something.</p>
+    <div class="sim">
+      <div class="card stage">
+        <canvas id="room" aria-label="Animated top-down view of the robot avoiding obstacles"></canvas>
+        <div class="toolbar">
+          <button id="play" class="on">Pause</button>
+          <span style="margin-left:6px">Speed</span>
+          <button data-speed="1" class="on">1×</button><button data-speed="2">2×</button><button data-speed="4">4×</button>
+          <button id="reset" style="margin-left:auto">New room</button>
+        </div>
+      </div>
+      <div class="side">
+        <div class="card">
+          <div class="label">Robot is</div>
+          <div class="state CRUISE" id="state">Driving forward</div>
+          <div class="kv">
+            <div><div class="label">Sensor reads</div><div class="v mono" id="dist">–</div></div>
+            <div><div class="label">Looking at</div><div class="v mono" id="ang">90°</div></div>
+            <div><div class="label">Decisions</div><div class="v mono" id="nDec">0</div></div>
+            <div><div class="label">Distance driven</div><div class="v mono" id="odo">0 m</div></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="label">What the robot "sees"</div>
+          <div class="scope"><svg id="mini" viewBox="-12 0 224 112"></svg></div>
+          <div class="legend" style="margin-top:10px">
+            <span><i style="background:var(--fresh)"></i>Just seen</span>
+            <span><i style="background:var(--old)"></i>Seen earlier</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="label">Robot's thoughts</div>
+          <ul id="log"></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SCIENCE ============ -->
+  <section id="science">
+    <div class="kicker">The science</div>
+    <h2>How do you measure distance with sound?</h2>
+    <p class="lead">Sound travels through air at about <b>343 metres every second</b>. If we know how long a sound takes to bounce off something and come back, we can work out how far away it is. Bats and dolphins do this naturally, and it's called <b>echolocation</b>.</p>
+    <div class="grid2" style="margin-top:20px">
+      <div class="card">
+        <svg id="echo" viewBox="0 0 600 190" aria-label="Animation of a sound pulse travelling to a wall and echoing back"></svg>
+        <label class="label" for="wall">Move the wall: <span class="mono" id="wallCm">50 cm</span></label>
+        <input type="range" id="wall" min="10" max="200" value="50">
+        <div class="kv">
+          <div><div class="label">Echo time</div><div class="v mono" id="echoUs">2,900 µs</div></div>
+          <div><div class="label">Distance worked out</div><div class="v mono" id="echoCm">50 cm</div></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>The four steps inside the sensor</h3>
+        <ol class="steps">
+          <li><b>Shout.</b> The Arduino tells the sensor to send 8 quick sound pulses at 40,000 Hz, too high for humans to hear (we hear up to about 20,000 Hz).</li>
+          <li><b>Listen.</b> The sensor's second "eye" is really a microphone, and it waits for the echo.</li>
+          <li><b>Time it.</b> The Arduino measures the wait in <b>microseconds</b> (millionths of a second).</li>
+          <li><b>Calculate.</b> The sound went there <i>and back</i>, so we divide by 2:</li>
+        </ol>
+        <div class="formula">distance = <b>speed of sound × time</b> ÷ 2</div>
+        <p style="font-size:15px;color:var(--muted)">In centimetres, that simplifies to <b class="mono">distance (cm) = time (µs) ÷ 58</b>. Example: an echo that takes 1,160 µs means the object is 1160 ÷ 58 = <b>20 cm</b> away.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ BRAIN ============ -->
+  <section id="brain">
+    <div class="kicker">The robot's brain</div>
+    <h2>How it decides where to go</h2>
+    <p class="lead">The Arduino runs the same few rules over and over, many times a second. These rules are called an <b>algorithm</b>.</p>
+    <div class="grid2" style="margin-top:20px;align-items:start">
+      <div class="card"><svg id="flow" viewBox="0 0 620 640" aria-label="Flowchart of the robot's decision rules"></svg></div>
+      <div class="side" style="gap:16px">
+        <div class="card">
+          <h3>Smart trick 1: ask three times</h3>
+          <p style="color:var(--muted);margin:0">Sometimes an echo gets lost or bounces strangely. So at each angle the robot measures <b>3 times</b> and keeps the <b>middle</b> value (the median). One bad reading can't fool it.</p>
+        </div>
+        <div class="card">
+          <h3>Smart trick 2: wait for the wobble</h3>
+          <p style="color:var(--muted);margin:0">When the servo turns, the sensor wobbles for a moment. The robot waits about <b>0.16 seconds</b> before measuring, and leaves <b>60 ms</b> between pings so old echoes have faded.</p>
+        </div>
+        <div class="card">
+          <h3>Smart trick 3: find a gap it fits through</h3>
+          <p style="color:var(--muted);margin:0">The robot doesn't just pick the farthest single reading, because that could be a tiny crack. It looks for a <b>wide</b> open area, about as wide as its own body, and turns toward the middle of it.</p>
+        </div>
+        <div class="card">
+          <h3>Angles</h3>
+          <p style="color:var(--muted);margin:0"><b class="mono">90°</b> = straight ahead, <b class="mono">15°</b> = far right, <b class="mono">165°</b> = far left. The sensor stops short of 0° and 180° to protect the servo's gears.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ BUILD ============ -->
+  <section id="build">
+    <div class="kicker">Build it</div>
+    <h2>Parts and wiring</h2>
+    <div class="grid2" style="margin-top:20px;align-items:start">
+      <div class="card">
+        <h3>Materials</h3>
+        <table>
+          <tr><th>Part</th><th>Job</th></tr>
+          <tr><td>Arduino Uno / Nano</td><td>The brain: runs the program</td></tr>
+          <tr><td>HC-SR04 ultrasonic sensor</td><td>The "eyes": measures distance (2 cm – 4 m)</td></tr>
+          <tr><td>SG90 servo motor</td><td>The "neck": turns the sensor left and right</td></tr>
+          <tr><td>4 DC gear motors + wheels</td><td>The legs: one motor per wheel</td></tr>
+          <tr><td>L298N motor driver</td><td>Gives the motors more power than the Arduino can</td></tr>
+          <tr><td>Robot chassis</td><td>The body that holds everything</td></tr>
+          <tr><td>Battery pack (7–12 V) + switch</td><td>Power for motors and Arduino</td></tr>
+          <tr><td>470–1000 µF capacitor</td><td>Smooths the power when the servo moves</td></tr>
+          <tr><td>Breadboard + jumper wires</td><td>Connect it all without soldering</td></tr>
+        </table>
+      </div>
+      <div class="card">
+        <h3>Sensor wiring (tested)</h3>
+        <table>
+          <tr><th>From</th><th>To Arduino</th></tr>
+          <tr><td>HC-SR04 Trig</td><td class="mono">D10</td></tr>
+          <tr><td>HC-SR04 Echo</td><td class="mono">D9</td></tr>
+          <tr><td>Servo signal (orange)</td><td class="mono">D6</td></tr>
+          <tr><td>Sensor + servo VCC / GND</td><td class="mono">5V / GND rails</td></tr>
+        </table>
+        <h3 style="margin-top:18px">Motor wiring (planned)</h3>
+        <table>
+          <tr><th>From</th><th>To</th></tr>
+          <tr><td>L298N IN1 · IN2</td><td class="mono">D2 · D3 (left side)</td></tr>
+          <tr><td>L298N IN3 · IN4</td><td class="mono">D4 · D5 (right side)</td></tr>
+          <tr><td>Left front + back motors</td><td>L298N OUT1 / OUT2</td></tr>
+          <tr><td>Right front + back motors</td><td>L298N OUT3 / OUT4</td></tr>
+          <tr><td>Battery +</td><td>L298N 12V and Arduino VIN (via switch)</td></tr>
+          <tr><td>Battery −</td><td>L298N GND <b>and</b> Arduino GND</td></tr>
+        </table>
+        <p style="font-size:14px;color:var(--muted);margin:10px 0 0">The two wheels on each side spin together, so the robot turns like a tank: left wheels backwards and right wheels forwards spins it on the spot.</p>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h3>Wiring diagram</h3>
+      <img src="docs/wiring.png" alt="Wiring diagram: HC-SR04 Trig to D10, Echo to D9; servo signal to D6; power from the breadboard rails" style="width:min(100%, 560px);margin:10px auto 0">
+    </div>
+  </section>
+
+  <!-- ============ RESULTS ============ -->
+  <section id="results">
+    <div class="kicker">Experiment</div>
+    <h2>Our results</h2>
+    <p class="lead">We placed objects in front of the sensor and let it sweep. These are real readings from our sensor, from one sweep of the right-hand side.</p>
+    <div class="grid2" style="margin-top:20px;align-items:start">
+      <div class="card">
+        <div class="label">Real sweep · each dot is one measurement</div>
+        <div class="scope"><svg id="real" viewBox="-14 0 428 222"></svg></div>
+      </div>
+      <div class="card">
+        <table>
+          <tr><th>Angles</th><th>Distance</th><th>What it was</th></tr>
+          <tr><td class="mono">15°–39°</td><td class="mono">17–21 cm</td><td>Close object (very near)</td></tr>
+          <tr><td class="mono">42°</td><td class="mono">no echo</td><td>Edge of an object: the sound bounced away</td></tr>
+          <tr><td class="mono">45°–69°</td><td class="mono">36–38 cm</td><td>A second object</td></tr>
+          <tr><td class="mono">72°–111°</td><td class="mono">≈126 cm</td><td>The wall: open space</td></tr>
+        </table>
+        <div class="callout" style="margin-top:14px"><b>The robot's decision:</b> the widest open area is around <b>72°–111°</b>, roughly straight ahead, with 1.26 m of free space. It would drive forward and stay clear of the two close objects on its right.</div>
+        <p style="font-size:14px;color:var(--muted);margin:12px 0 0">Notice how steady the readings are: the wall measured 125.5–126.5 cm at 14 different angles. That shows the "ask three times" trick works.</p>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h3>Our live dashboard</h3>
+      <p style="color:var(--muted)">We also built a web page that shows what the sensor sees in real time. New detections glow cyan and older ones fade to orange.</p>
+      <img src="docs/dashboard.png" alt="Live radar dashboard showing detected objects, distance chart and readings">
+    </div>
+  </section>
+
+  <!-- ============ LEARNED ============ -->
+  <section id="learned">
+    <div class="kicker">Conclusion</div>
+    <h2>What we learned</h2>
+    <div class="grid3" style="margin-top:20px">
+      <div class="card">
+        <h3>Problem: the Arduino kept restarting</h3>
+        <p style="color:var(--muted);margin:0">Every time the servo moved, it pulled so much power that the voltage dropped and the Arduino rebooted. <b>Fix:</b> a big capacitor across the power rails acts like a tiny water tank that fills the gap.</p>
+      </div>
+      <div class="card">
+        <h3>Problem: every reading said "no echo"</h3>
+        <p style="color:var(--muted);margin:0">The sensor wasn't getting power or ground. <b>Lesson:</b> every part must share the <b>same ground (GND)</b>, or the signals can't be understood.</p>
+      </div>
+      <div class="card">
+        <h3>Soft and slanted things are tricky</h3>
+        <p style="color:var(--muted);margin:0">Cushions soak up sound, and slanted surfaces bounce it away (like the 42° reading). That's why real robots often use more than one kind of sensor.</p>
+      </div>
+    </div>
+    <div class="grid2" style="margin-top:16px">
+      <div class="card">
+        <h3>Conclusion</h3>
+        <p style="margin:0">Ultrasonic echoes are an accurate, cheap way for a robot to measure distance. Our readings stayed within about 1 cm. By turning the sensor on a servo, one sensor can look in every direction, and simple rules (stop, look around, pick the widest gap) are enough for a robot to steer around obstacles on its own.</p>
+      </div>
+      <div class="card">
+        <h3>Build progress</h3>
+        <ul class="check">
+          <li class="done">Sensor measures distance</li>
+          <li class="done">Servo sweeps the sensor 15°–165°</li>
+          <li class="done">Live radar dashboard on the computer</li>
+          <li>Mount everything on the 4-wheel chassis</li>
+          <li>Connect motors through the L298N driver</li>
+          <li>Add the "decide and turn" rules to the program</li>
+        </ul>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h3>Ideas to make it better</h3>
+      <p style="margin:0;color:var(--muted)">Add infrared sensors underneath so it doesn't fall down stairs · add a buzzer that beeps faster as things get closer (like a car's parking sensor) · control it from a phone with Bluetooth · make it map the whole room.</p>
+    </div>
+  </section>
+
+  <footer>Science project · Obstacle-detecting robot · Built with Arduino</footer>
+</main>
+
+<script>
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const $ = id => document.getElementById(id);
+const rad = d => d * Math.PI / 180;
+
+/* ================= SIMULATOR ================= */
+const W = 400, H = 240;                  // room size in cm
+const STOP_CM = 30, CLEAR_CM = 40, MAX_CM = 400, HALF_W = 14, NOD = 45;
+const MARGIN = 8;        // safety margin while driving
+const GAP_MARGIN = 3;    // tighter margin when choosing a gap, so near edges don't rule out every heading
+const V = 28, TURN_RATE = 110;           // cm/s, deg/s
+const FRESH_S = 1.2, FADE_S = 7;
+let obstacles, robot, dots, sweep, simT, speed = 1, running = true, decisions, odo;
+
+function newRoom() {
+  const layouts = [
+    [{t:'r',x:120,y:0,w:16,h:120},{t:'r',x:250,y:120,w:16,h:120},{t:'c',x:335,y:62,r:22},{t:'c',x:185,y:185,r:17},{t:'r',x:40,y:165,w:44,h:30}],
+    [{t:'c',x:130,y:70,r:24},{t:'c',x:230,y:160,r:24},{t:'c',x:310,y:60,r:20},{t:'r',x:180,y:0,w:16,h:60},{t:'r',x:60,y:150,w:30,h:50}],
+    [{t:'r',x:100,y:60,w:200,h:16},{t:'r',x:100,y:160,w:120,h:16},{t:'c',x:330,y:170,r:20},{t:'c',x:60,y:120,r:14}],
+  ];
+  obstacles = layouts[Math.floor(Math.random() * layouts.length)].map(o => ({...o}));
+  robot = { x: 32, y: 30, h: rad(20), state: 'CRUISE', servo: 90, sdir: 1, tick: 0, timer: 0, turnLeft: 0, last: null };
+  dots = []; sweep = []; simT = 0; decisions = 0; odo = 0;
+  $('log').innerHTML = '';
+  think('Switched on. Driving forward and watching ahead.');
+  setState('CRUISE', 'Driving forward');
+}
+
+// --- geometry ---
+function segs() {
+  const s = [[0,0,W,0],[W,0,W,H],[W,H,0,H],[0,H,0,0]];
+  for (const o of obstacles) if (o.t === 'r')
+    s.push([o.x,o.y,o.x+o.w,o.y],[o.x+o.w,o.y,o.x+o.w,o.y+o.h],[o.x+o.w,o.y+o.h,o.x,o.y+o.h],[o.x,o.y+o.h,o.x,o.y]);
+  return s;
+}
+function ray(ox, oy, dx, dy) {
+  let best = Infinity;
+  for (const [ax, ay, bx, by] of segs()) {
+    const ex = bx - ax, ey = by - ay, den = dx * ey - dy * ex;
+    if (Math.abs(den) < 1e-9) continue;
+    const t = ((ax - ox) * ey - (ay - oy) * ex) / den, s = ((ax - ox) * dy - (ay - oy) * dx) / den;
+    if (t > 0 && s >= 0 && s <= 1) best = Math.min(best, t);
+  }
+  for (const o of obstacles) if (o.t === 'c') {
+    const fx = ox - o.x, fy = oy - o.y, b = fx * dx + fy * dy, c = fx * fx + fy * fy - o.r * o.r, disc = b * b - c;
+    if (disc >= 0) { const t = -b - Math.sqrt(disc); if (t > 0) best = Math.min(best, t); }
+  }
+  return best;
+}
+function hits(x, y, r) {
+  if (x < r || y < r || x > W - r || y > H - r) return true;
+  return obstacles.some(o => o.t === 'c' ? Math.hypot(x - o.x, y - o.y) < r + o.r
+    : Math.hypot(x - Math.max(o.x, Math.min(x, o.x + o.w)), y - Math.max(o.y, Math.min(y, o.y + o.h))) < r);
+}
+const sensorPos = () => [robot.x + Math.cos(robot.h) * 11, robot.y + Math.sin(robot.h) * 11];
+const beamDir = a => robot.h - rad(a - 90);   // 90 = ahead, >90 = robot's left
+
+// one ping: 3 rays across the sensor's ~15° cone, nearest wins, plus a little noise
+function ping(a) {
+  const [sx, sy] = sensorPos();
+  let d = Infinity;
+  for (const off of [-6, 0, 6]) { const th = beamDir(a + off); d = Math.min(d, ray(sx, sy, Math.cos(th), Math.sin(th))); }
+  if (d > MAX_CM) return null;
+  d += (Math.random() - .5) * 0.8;
+  const th = beamDir(a);
+  dots.push({ x: sx + Math.cos(th) * d, y: sy + Math.sin(th) * d, t: simT, a, d });
+  robot.last = { a, d };
+  return d;
+}
+// blocked if the echo point is ahead, within STOP_CM, and inside the robot's width plus a safety margin
+const inPath = (a, d) => d !== null && d * Math.sin(rad(a)) < STOP_CM && Math.abs(d * Math.cos(rad(a))) < HALF_W + MARGIN;
+
+function setState(s, text) { robot.state = s; $('state').className = 'state ' + s; $('state').textContent = text; }
+function think(msg) {
+  const li = document.createElement('li');
+  li.innerHTML = `<span class="mono">${simT.toFixed(1)}s</span> · ${msg}`;
+  $('log').prepend(li);
+  while ($('log').children.length > 30) $('log').lastChild.remove();
+}
+
+function decide() {
+  // for each heading, how far could the robot drive down a corridor as wide as itself (+ margin)?
+  // the robot turns about its centre, 11 cm behind the sensor, so measure from there
+  const pts = sweep.filter(s => s.d !== null).map(({ a, d }) => [d * Math.cos(rad(a)), d * Math.sin(rad(a)) + 11]);
+  let best = null;
+  for (let a = 15; a <= 165; a += 3) {
+    const ca = Math.cos(rad(a)), sa = Math.sin(rad(a));
+    let m = MAX_CM;
+    for (const [px, py] of pts) {
+      const fwd = px * ca + py * sa, side = -px * sa + py * ca;
+      if (fwd > 0 && Math.abs(side) < HALF_W + GAP_MARGIN) m = Math.min(m, fwd - 11);   // -11: room left in front of the nose
+    }
+    const score = Math.min(m, 150) - Math.abs(a - 90) * 0.15;   // past 1.5 m is "far enough"; slight preference for straight
+    if (!best || score > best.score) best = { a, m, score };
+  }
+  decisions++;
+  if (!best || best.m < CLEAR_CM) {
+    think('Blocked everywhere! Backing up and turning around.');
+    setState('REVERSE', 'Backing up'); robot.timer = 0.8; robot.turnLeft = 160;
+  } else {
+    const turn = best.a - 90;
+    const dir = Math.abs(turn) < 6 ? 'straight ahead' : turn > 0 ? `${Math.round(turn)}° to the left` : `${Math.round(-turn)}° to the right`;
+    think(`Widest gap is ${dir}, ${Math.round(best.m)} cm clear. Going that way.`);
+    robot.turnLeft = turn;
+    setState('TURN', turn > 0 ? 'Turning left' : 'Turning right');
+  }
+}
+
+function step(dt) {
+  simT += dt;
+  const r = robot;
+  if (r.state === 'CRUISE') {
+    r.tick += dt;
+    if (r.tick > 0.04) {            // nod the sensor 45°–135° while driving
+      r.tick = 0;
+      r.servo += r.sdir * 6; if (r.servo >= 90 + NOD || r.servo <= 90 - NOD) r.sdir *= -1;
+      const d = ping(r.servo);
+      if (inPath(r.servo, d)) {
+        think(`Obstacle ${Math.round(d)} cm ahead at ${r.servo}°. Stopping!`);
+        setState('STOP', 'Obstacle! Stopping'); r.timer = 0.35; return;
+      }
+    }
+    const nx = r.x + Math.cos(r.h) * V * dt, ny = r.y + Math.sin(r.h) * V * dt;
+    if (hits(nx, ny, 14)) { think('Bumped into something! Backing up.'); setState('REVERSE', 'Backing up'); r.timer = 0.6; r.turnLeft = 120; return; }
+    odo += Math.hypot(nx - r.x, ny - r.y); r.x = nx; r.y = ny;
+  } else if (r.state === 'STOP') {
+    r.timer -= dt;
+    if (r.timer <= 0) { setState('SCAN', 'Looking around'); r.servo = 15; sweep = []; r.tick = 0; think('Sweeping the sensor from 15° to 165°…'); }
+  } else if (r.state === 'SCAN') {
+    r.tick += dt;
+    if (r.tick > 0.04) {
+      r.tick = 0;
+      sweep.push({ a: r.servo, d: ping(r.servo) });
+      r.servo += 6;
+      if (r.servo > 165) { r.servo = 90; decide(); }
+    }
+  } else if (r.state === 'TURN') {
+    const s = Math.sign(r.turnLeft), d = Math.min(Math.abs(r.turnLeft), TURN_RATE * dt);
+    r.h -= rad(s * d); r.turnLeft -= s * d;
+    if (Math.abs(r.turnLeft) < 0.01) { setState('CRUISE', 'Driving forward'); r.servo = 90; }
+  } else if (r.state === 'REVERSE') {
+    r.timer -= dt;
+    const nx = r.x - Math.cos(r.h) * V * dt, ny = r.y - Math.sin(r.h) * V * dt;
+    if (!hits(nx, ny, 14)) { r.x = nx; r.y = ny; odo += V * dt; }
+    if (r.timer <= 0) setState('TURN', 'Turning around');
+  }
+}
+
+// --- drawing ---
+const cv = $('room'), ctx = cv.getContext('2d');
+let scale = 1;
+function resize() {
+  const w = cv.clientWidth || 700, dpr = window.devicePixelRatio || 1;
+  cv.style.height = (w * H / W) + 'px';
+  cv.width = w * dpr; cv.height = w * H / W * dpr;
+  scale = w / W; ctx.setTransform(dpr * scale, 0, 0, dpr * scale, 0, 0);
+}
+function draw() {
+  const C = { floor: css('--floor'), grid: css('--floor-grid'), block: css('--block'), robot: css('--robot'),
+              beam: css('--beam'), fresh: css('--fresh'), old: css('--old'), text: css('--muted') };
+  ctx.fillStyle = C.floor; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = C.grid; ctx.lineWidth = 1 / scale;
+  for (let x = 0; x <= W; x += 20) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+  for (let y = 0; y <= H; y += 20) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+  ctx.fillStyle = C.text; ctx.font = `${11 / scale}px system-ui`; ctx.fillText('each square = 20 cm', 4, H - 4);
+
+  ctx.fillStyle = C.block;
+  for (const o of obstacles) {
+    ctx.beginPath();
+    if (o.t === 'c') ctx.arc(o.x, o.y, o.r, 0, Math.PI * 2); else ctx.roundRect(o.x, o.y, o.w, o.h, 2);
+    ctx.fill();
+  }
+
+  // dots: cyan when new, amber and fading when older
+  dots = dots.filter(d => simT - d.t < FADE_S);
+  for (const d of dots) {
+    const age = simT - d.t;
+    if (age < FRESH_S) {
+      ctx.globalAlpha = .25; ctx.fillStyle = C.fresh; ctx.beginPath(); ctx.arc(d.x, d.y, 4, 0, 7); ctx.fill();
+      ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(d.x, d.y, 2, 0, 7); ctx.fill();
+    } else {
+      ctx.globalAlpha = .85 * (1 - (age - FRESH_S) / (FADE_S - FRESH_S)); ctx.fillStyle = C.old;
+      ctx.beginPath(); ctx.arc(d.x, d.y, 1.6, 0, 7); ctx.fill();
+    }
+  }
+  ctx.globalAlpha = 1;
+
+  // beam
+  const r = robot, [sx, sy] = sensorPos();
+  if (r.last && (r.state === 'CRUISE' || r.state === 'SCAN')) {
+    const th = beamDir(r.servo), len = r.last.d ?? 80;
+    ctx.fillStyle = C.beam; ctx.globalAlpha = .12; ctx.beginPath(); ctx.moveTo(sx, sy);
+    ctx.arc(sx, sy, len, th - rad(7.5), th + rad(7.5)); ctx.closePath(); ctx.fill();
+    ctx.globalAlpha = .9; ctx.strokeStyle = C.beam; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(sx, sy);
+    ctx.lineTo(sx + Math.cos(th) * len, sy + Math.sin(th) * len); ctx.stroke(); ctx.globalAlpha = 1;
+  }
+
+  // robot: body, 4 wheels, sensor on its servo
+  ctx.save(); ctx.translate(r.x, r.y); ctx.rotate(r.h);
+  ctx.fillStyle = '#1f2937';
+  for (const [wx, wy] of [[-8, -11], [5, -11], [-8, 8], [5, 8]]) { ctx.beginPath(); ctx.roundRect(wx, wy, 8, 3.2, 1); ctx.fill(); }
+  ctx.fillStyle = C.robot; ctx.beginPath(); ctx.roundRect(-11, -8, 22, 16, 3); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(-6, -4, 7, 8);
+  ctx.translate(11, 0); ctx.rotate(-rad(r.servo - 90));
+  ctx.fillStyle = '#e5e7eb'; ctx.fillRect(-1.5, -5, 3, 10);
+  ctx.fillStyle = '#94a3b8'; ctx.beginPath(); ctx.arc(1.5, -2.6, 1.7, 0, 7); ctx.arc(1.5, 2.6, 1.7, 0, 7); ctx.fill();
+  ctx.restore();
+}
+
+function drawMini() {
+  const CX = 100, CY = 104, R = 94, maxd = 150, now = simT;
+  let g = '';
+  for (const f of [1/3, 2/3, 1]) g += `<path d="M${CX - R * f} ${CY} A${R * f} ${R * f} 0 0 1 ${CX + R * f} ${CY}" fill="none" stroke="var(--scope-grid)"/>`;
+  for (const a of [30, 60, 90, 120, 150]) g += `<line x1="${CX}" y1="${CY}" x2="${CX + Math.cos(rad(a)) * R}" y2="${CY - Math.sin(rad(a)) * R}" stroke="var(--scope-grid)"/>`;
+  g += `<text x="${CX + 3}" y="${CY - R + 9}" font-size="7" fill="var(--scope-label)">1.5 m</text><text x="${CX + 3}" y="${CY - R / 3 + 9}" font-size="7" fill="var(--scope-label)">50 cm</text>`;
+  const a = robot.servo;
+  g += `<line x1="${CX}" y1="${CY}" x2="${CX + Math.cos(rad(a)) * R}" y2="${CY - Math.sin(rad(a)) * R}" stroke="var(--beam)" stroke-width="1.4"/>`;
+  // only readings from the robot's current heading frame are meaningful; use recent ones
+  for (const d of dots) {
+    const age = now - d.t; if (age > 3.5 || d.d > maxd) continue;
+    const x = CX + Math.cos(rad(d.a)) * d.d / maxd * R, y = CY - Math.sin(rad(d.a)) * d.d / maxd * R;
+    g += age < FRESH_S ? `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.6" fill="var(--fresh)"/>`
+                       : `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2" fill="var(--old)" opacity="${(1 - (age - FRESH_S) / 2.3).toFixed(2)}"/>`;
+  }
+  g += `<circle cx="${CX}" cy="${CY}" r="2.5" fill="var(--beam)"/>`;
+  $('mini').innerHTML = g;
+}
+
+let lastFrame = performance.now(), uiTick = 0;
+function frame(now) {
+  const dt = Math.min(0.05, (now - lastFrame) / 1000); lastFrame = now;
+  if (running) {
+    for (let i = 0; i < speed * 2; i++) step(dt / 2);
+    if (robot.state === 'TURN' || robot.state === 'REVERSE') dots = dots.filter(d => simT - d.t < FADE_S);
+  }
+  draw();
+  if ((uiTick += dt) > 0.1) {
+    uiTick = 0; drawMini();
+    $('dist').textContent = robot.last ? (robot.last.d === null ? 'far' : Math.round(robot.last.d) + ' cm') : '–';
+    $('ang').textContent = robot.servo + '°';
+    $('nDec').textContent = decisions;
+    $('odo').textContent = (odo / 100).toFixed(1) + ' m';
+  }
+  requestAnimationFrame(frame);
+}
+
+cv.addEventListener('click', e => {
+  const b = cv.getBoundingClientRect(), x = (e.clientX - b.left) / scale, y = (e.clientY - b.top) / scale;
+  if (Math.hypot(x - robot.x, y - robot.y) < 35) return;
+  obstacles.push({ t: 'c', x, y, r: 12 + Math.random() * 8 });
+  think('Someone put a new obstacle in the room!');
+});
+$('play').onclick = () => { running = !running; $('play').textContent = running ? 'Pause' : 'Play'; $('play').classList.toggle('on', running); };
+document.querySelectorAll('[data-speed]').forEach(b => b.onclick = () => {
+  speed = +b.dataset.speed; document.querySelectorAll('[data-speed]').forEach(o => o.classList.toggle('on', o === b));
+});
+$('reset').onclick = newRoom;
+window.addEventListener('resize', resize);
+if (!CanvasRenderingContext2D.prototype.roundRect)
+  CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h) { this.rect(x, y, w, h); };
+newRoom(); resize(); requestAnimationFrame(frame);
+
+/* ================= ECHO DEMO ================= */
+const echo = $('echo');
+let wallCm = 50, echoT0 = performance.now();
+$('wall').oninput = e => { wallCm = +e.target.value; echoT0 = performance.now(); updEcho(); };
+function updEcho() {
+  $('wallCm').textContent = wallCm + ' cm';
+  $('echoUs').textContent = (wallCm * 58).toLocaleString() + ' µs';
+  $('echoCm').textContent = wallCm + ' cm';
+}
+function echoFrame(now) {
+  const sx = 92, wx = 120 + wallCm / 200 * 440, cy = 95;
+  const period = 1.6 + wallCm / 200 * 1.4, p = ((now - echoT0) / 1000 % period) / period;
+  const going = p < .5, px = going ? sx + (wx - sx) * (p / .5) : wx - (wx - sx) * ((p - .5) / .5);
+  const col = going ? 'var(--fresh)' : 'var(--old)';
+  let arcs = '';
+  for (let i = 0; i < 3; i++) {
+    const x = px - (going ? i * 9 : -i * 9), s = going ? 1 : -1, op = 1 - i * .3;
+    arcs += `<path d="M${x} ${cy - 18 + i * 2} Q${x + 9 * s} ${cy} ${x} ${cy + 18 - i * 2}" fill="none" stroke="${col}" stroke-width="3" stroke-linecap="round" opacity="${op}"/>`;
+  }
+  const us = Math.round((going ? p / .5 * .5 : p) * wallCm * 58 * (going ? 1 : 1));
+  echo.innerHTML = `
+    <rect x="0" y="0" width="600" height="190" rx="10" fill="var(--soft)"/>
+    <rect x="22" y="62" width="62" height="66" rx="6" fill="#1e3a8a"/>
+    <circle cx="53" cy="80" r="13" fill="#cbd5e1" stroke="#64748b" stroke-width="3"/><circle cx="53" cy="110" r="13" fill="#cbd5e1" stroke="#64748b" stroke-width="3"/>
+    <text x="53" y="146" font-size="12" text-anchor="middle" fill="var(--muted)">sensor</text>
+    <text x="100" y="78" font-size="11" fill="var(--muted)">speaker</text><text x="100" y="118" font-size="11" fill="var(--muted)">microphone</text>
+    <rect x="${wx}" y="30" width="16" height="130" rx="3" fill="var(--block)"/>
+    <text x="${wx + 8}" y="176" font-size="12" text-anchor="middle" fill="var(--muted)">wall</text>
+    <line x1="${sx}" y1="170" x2="${wx}" y2="170" stroke="var(--line)" stroke-width="2"/>
+    ${arcs}
+    <text x="300" y="22" font-size="13" text-anchor="middle" fill="${col}" font-weight="700">${going ? 'Sound going out →' : '← Echo coming back'}</text>
+    <text x="580" y="22" font-size="12" text-anchor="end" fill="var(--muted)" font-family="ui-monospace,Menlo,monospace">${us.toLocaleString()} µs</text>`;
+  requestAnimationFrame(echoFrame);
+}
+updEcho(); requestAnimationFrame(echoFrame);
+
+/* ================= FLOWCHART ================= */
+(function () {
+  const box = (x, y, w, h, t, fill = 'var(--card)', stroke = 'var(--brand)') =>
+    `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${fill}" stroke="${stroke}" stroke-width="2"/>` +
+    t.map((l, i) => `<text x="${x + w / 2}" y="${y + h / 2 + (i - (t.length - 1) / 2) * 21 + 6}" text-anchor="middle" font-size="18" fill="var(--text)">${l}</text>`).join('');
+  const dia = (cx, cy, w, h, t) =>
+    `<path d="M${cx} ${cy - h / 2} L${cx + w / 2} ${cy} L${cx} ${cy + h / 2} L${cx - w / 2} ${cy} Z" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="2"/>` +
+    t.map((l, i) => `<text x="${cx}" y="${cy + (i - (t.length - 1) / 2) * 20 + 6}" text-anchor="middle" font-size="16.5" fill="var(--text)" font-weight="600">${l}</text>`).join('');
+  const arrow = (d, label, lx, ly) => `<path d="${d}" fill="none" stroke="var(--muted)" stroke-width="2" marker-end="url(#ah)"/>` +
+    (label ? `<text x="${lx}" y="${ly}" font-size="16" font-weight="700" fill="var(--muted)">${label}</text>` : '');
+  $('flow').innerHTML = `
+    <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--muted)"/></marker></defs>
+    ${box(210, 10, 200, 44, ['Switch on'], 'var(--brand)', 'var(--brand)').replace('fill="var(--text)"', 'fill="#fff"')}
+    ${arrow('M310 54 L310 78')}
+    ${box(150, 80, 320, 62, ['Drive forward, looking', 'ahead (45°–135°)'])}
+    ${arrow('M310 140 L310 168')}
+    ${dia(310, 222, 320, 110, ['Something in my path', 'closer than 30 cm?'])}
+    ${arrow('M470 222 L540 222 L540 111 L472 111', 'No', 482, 212)}
+    ${arrow('M310 277 L310 300', 'Yes', 320, 294)}
+    ${box(150, 302, 320, 62, ['Stop and sweep 15° → 165°', '3 pings per angle'])}
+    ${arrow('M310 364 L310 388')}
+    ${box(150, 390, 320, 46, ['Find the widest open gap'])}
+    ${arrow('M310 436 L310 456')}
+    ${dia(310, 508, 300, 100, ['Is the gap at least', '40 cm deep?'])}
+    ${arrow('M160 508 L110 508 L110 560', 'No', 116, 498)}
+    ${arrow('M460 508 L510 508 L510 560', 'Yes', 468, 498)}
+    ${box(20, 562, 180, 62, ['Back up and', 'turn around'], 'var(--card)', 'var(--bad)')}
+    ${box(420, 562, 180, 62, ['Turn to face', 'the gap'])}
+    ${arrow('M600 593 L612 593 L612 111 L472 111')}
+    ${arrow('M110 624 L110 634 L8 634 L8 111 L148 111')}`;
+})();
+
+/* ================= REAL DATA RADAR ================= */
+(function () {
+  const data = [[15,17.5],[18,18.4],[21,18.4],[24,19.4],[27,19.4],[30,20.4],[33,20.4],[36,21.3],[39,21.3],[42,null],[45,36.3],[48,36.3],[51,36.7],[54,37.6],[57,36.5],[60,36.5],[63,36.9],[66,37.9],[69,38.3],[72,126.5],[75,126.1],[78,126.1],[81,125.7],[84,125.7],[87,125.7],[90,125.5],[93,125.5],[96,125.5],[99,126],[102,125.6],[105,126.1],[108,126.2],[111,126.2]];
+  const CX = 200, CY = 210, R = 190, max = 150;
+  const P = (a, d) => [CX + Math.cos(rad(a)) * d / max * R, CY - Math.sin(rad(a)) * d / max * R];
+  let g = '';
+  for (const cm of [50, 100, 150]) { const r = cm / max * R;
+    g += `<path d="M${CX - r} ${CY} A${r} ${r} 0 0 1 ${CX + r} ${CY}" fill="none" stroke="var(--scope-grid)"/><text x="${CX + 4}" y="${CY - r + 11}" font-size="9" fill="var(--scope-label)">${cm} cm</text>`; }
+  for (let a = 0; a <= 180; a += 30) { const [x, y] = P(a, max), [lx, ly] = P(a, max * 1.06);
+    g += `<line x1="${CX}" y1="${CY}" x2="${x}" y2="${y}" stroke="var(--scope-grid)"/><text x="${lx}" y="${ly + 3}" font-size="9" text-anchor="middle" fill="var(--scope-label)">${a}°</text>`; }
+  let area = `M${CX} ${CY}`;
+  for (const [a, d] of data) { const [x, y] = P(a, d ?? max); area += ` L${x.toFixed(1)} ${y.toFixed(1)}`; }
+  g += `<path d="${area} Z" fill="var(--beam)" fill-opacity=".1" stroke="var(--beam)" stroke-opacity=".3"/>`;
+  for (const [a, d] of data) if (d !== null) { const [x, y] = P(a, d);
+    g += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.6" fill="var(--fresh)"/>`; }
+  const [ax, ay] = P(91, 100);
+  g += `<line x1="${CX}" y1="${CY}" x2="${ax}" y2="${ay}" stroke="var(--old)" stroke-width="2.5" stroke-dasharray="6 4" marker-end="url(#ah2)"/>
+        <defs><marker id="ah2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="var(--old)"/></marker></defs>
+        <text x="${ax + 8}" y="${ay + 34}" font-size="11" fill="var(--old)" font-weight="700">robot goes here</text>
+        <circle cx="${CX}" cy="${CY}" r="4" fill="var(--beam)"/>`;
+  $('real').innerHTML = g;
+})();
+</script>
+</body>
+</html>
